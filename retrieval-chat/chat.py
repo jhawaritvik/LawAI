@@ -2,12 +2,13 @@
 import os
 import time
 from dotenv import load_dotenv
-from groq import Groq, BadRequestError
+import google.generativeai as genai
 from retrieval import retrieve, build_context
 
 load_dotenv()
 
-client = Groq()
+genai.configure(api_key=os.getenv("LAWAI_GEMINI_KEY"))
+model = genai.GenerativeModel('gemini-2.0-flash')
 
 def ask(query, return_chunks=False, max_retries=5):
     # 1) Retrieve relevant chunks
@@ -33,33 +34,20 @@ Answer in clear, concise language. Cite Article numbers if relevant.
     # ------------------------------------------------------
     for attempt in range(1, max_retries + 1):
         try:
-            completion = client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are a legal assistant. Answer using only the provided context.",
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt,
-                    },
-                ],
-            )
-            answer = completion.choices[0].message.content.strip()
+            response = model.generate_content(prompt)
+            answer = response.text.strip()
             break  # success → exit retry loop
 
-        except BadRequestError as e:
-            # Permanent configuration error (e.g. model_decommissioned) – don't retry
-            print(f"[Groq Error] Permanent error: {e}")
-            answer = "The model configuration is invalid or deprecated. Please contact the system administrator."
-            break
-
         except Exception as e:
-            print(f"[Groq Error] Attempt {attempt}/{max_retries}: {e}")
+            print(f"[Gemini Error] Attempt {attempt}/{max_retries}: {e}")
+            
+            if "400" in str(e) or "invalid argument" in str(e).lower():
+                 print(f"[Gemini Error] Permanent error: {e}")
+                 answer = "The model configuration is invalid or deprecated. Please contact the system administrator."
+                 break
 
             if attempt == max_retries:
-                print("❌ Groq failed after max retries. Returning fallback answer.")
+                print("❌ Gemini failed after max retries. Returning fallback answer.")
                 answer = "The model is currently unavailable. Please try again later."
                 break
 
