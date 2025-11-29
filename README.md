@@ -1,67 +1,308 @@
-# Law AI - RAG System for Legal Documents
+# ⚖️ LawAI - Indian Law Question Answering System
 
-This project implements a Retrieval-Augmented Generation (RAG) pipeline to answer questions about the Constitution of India. It uses LlamaParse for document parsing, a Hugging Face model for embeddings, Supabase (Postgres with pgvector) for vector storage, and Groq-hosted Llama models for generating answers.
+> AI-powered legal assistant for Indian law, built with RAG (Retrieval-Augmented Generation) and powered by Gemini AI
 
-## Project Workflow
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-1.28+-red.svg)](https://streamlit.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-The project is structured as a sequential pipeline. You must run the scripts in the following order:
+## ✨ Features
 
-1.  **Parsing (`parsing.py`)**:
-    *   The `constitution.pdf` is parsed using LlamaParse.
-    *   The raw extracted text is saved to `output/parsed.json`.
+- 🔍 **Hybrid Retrieval** - Combines dense (BGE) and sparse (SPLADE) embeddings for accurate document retrieval
+- ⚡ **Fast Search** - Vector similarity search powered by Supabase with pgvector
+- 🧠 **Gemini AI** - Uses Google's Gemini 2.0 Flash for natural language responses
+- 📚 **Comprehensive Coverage** - Includes Indian Penal Code, Constitution, and major Indian laws
+- 🎨 **Modern UI** - Beautiful Streamlit interface with dark text, gradients, and smooth interactions
+- 🔄 **Complete Pipeline** - Automated document processing from PDF to searchable vector database
 
-2.  **Metadata Extraction (`metadata_extraction.py`)**:
-    *   The parsed text is loaded from `output/parsed.json`.
-    *   The script identifies the boundaries of different "Parts" and "Articles" within the constitution text.
-    *   It then chunks the document and intelligently attaches the correct metadata (Part number, Article number, etc.) to each text chunk.
-    *   The result is a list of structured documents, which are saved to `output/structured_docs.json`.
+## 📋 Table of Contents
 
-3.  **Indexing (`indexing.py`)**:
-    *   The structured documents from the previous step are loaded.
-    *   Each chunk of text is converted into a vector embedding using the `BAAI/bge-large-en-v1.5` model.
-    *   The text chunks, their corresponding metadata, and their vector embeddings are uploaded and stored in a Supabase PostgreSQL table named `documents`. This table functions as our vector store.
+- [Quick Start](#-quick-start)
+- [Project Structure](#-project-structure)
+- [Pipeline Stages](#-pipeline-stages)
+- [Running the App](#-running-the-app)
+- [API Keys Setup](#-api-keys-setup)
+- [Supabase Setup](#%EF%B8%8F-supabase-setup)
+- [Evaluation](#-evaluation)
+- [Contributing](#-contributing)
 
-4.  **Chat / Q&A (`chat.py`)**:
-    *   This is the main entry point for asking questions.
-    *   When you ask a question, the script first embeds your query into a vector.
-    *   It then queries the Supabase table to retrieve the most relevant document chunks (the "context").
-    *   Finally, it constructs a prompt containing your question and the retrieved context, sends it to a Groq Llama model (by default `llama-3.3-70b-versatile`), and prints the generated answer.
+## 🚀 Quick Start
 
-## Setup
+### Prerequisites
 
-1.  **Install Dependencies**:
-    ```bash
-    pip install -r requirements.txt
-    ```
+- Python 3.10 or higher
+- Supabase account (free tier works)
+- Google Gemini API key ([Get it here](https://aistudio.google.com/app/apikey))
 
-2.  **Create Environment File**:
-    Create a `.env` file in the root directory and add the following keys. The `.gitignore` file is already configured to ignore this file.
+### Installation
 
-    *   `LLAMA_CLOUD_API_KEY`: Your API key for LlamaParse, used for parsing PDF documents. Obtain it from [Llama Cloud](https://cloud.llamaindex.ai/).
-    *   `SUPABASE_URL`: The URL of your Supabase project. You can find this in your Supabase project settings under "API".
-    *   `SUPABASE_KEY`: Your Supabase "anon" key (public key). Also found in your Supabase project settings under "API".
-    *   `GROQ_API_KEY`: Your API key for Groq, used for generating responses. Obtain it from the [Groq Console](https://console.groq.com/keys).
-    *   `HUGGINGFACE_HUB_TOKEN`: Your Hugging Face Hub token, required for downloading certain models (e.g., embedding models). Obtain it from your [Hugging Face profile settings](https://huggingface.co/settings/tokens).
-    ```
-    LLAMA_CLOUD_API_KEY="your-llama-cloud-api-key"
-    SUPABASE_URL="your-supabase-project-url"
-    SUPABASE_KEY="your-supabase-api-key"
-    GROQ_API_KEY="your-groq-api-key"
-    HUGGINGFACE_HUB_TOKEN="your-huggingface-hub-token"
-    ```
+1. **Clone the repository**
+```bash
+git clone https://github.com/yourusername/LawAI.git
+cd LawAI
+```
 
-## How to Run
+2. **Create and activate virtual environment**
+```bash
+python -m venv .venv
 
-1.  **Run the Data Pipeline**:
-    Execute the scripts in order to process the PDF and populate your vector database.
-    ```bash
-    python parsing.py
-    python metadata_extraction.py
-    python indexing.py
-    ```
+# On Windows
+.\.venv\Scripts\activate
 
-2.  **Start the Chat Interface**:
-    Once the indexing is complete, you can start asking questions.
-    ```bash
-    python chat.py
-    ```
+# On macOS/Linux
+source .venv/bin/activate
+```
+
+3. **Install dependencies**
+```bash
+pip install -r requirements.txt
+```
+
+4. **Set up environment variables**
+```bash
+# Copy the example file
+cp .env.example .env
+
+# Edit .env and add your API keys
+nano .env  # or use any text editor
+```
+
+5. **Run the complete pipeline** (optional - if you want to process your own documents)
+```bash
+# Place PDFs in Documents/input/ first
+python run_pipeline.py
+```
+
+6. **Start the Streamlit app**
+```bash
+streamlit run retrieval-chat/app.py
+```
+
+The app will open at `http://localhost:8501` 🎉
+
+## 📁 Project Structure
+
+```
+LawAI/
+├── pipeline/                      # Document processing pipeline
+│   ├── parsing.py                # PDF parsing (PyMuPDF)
+│   ├── generic_metadata_extraction.py  # Metadata extraction
+│   ├── deduplicator.py          # Intelligent deduplication
+│   ├── indexing.py              # Vector embedding & upload
+│   └── build_splade_index.py    # Local SPLADE index builder
+│
+├── retrieval-chat/               # RAG & Chat system
+│   ├── app.py                   # Streamlit UI
+│   ├── chat.py                  # Chat logic
+│   ├── retrieval.py             # Hybrid retrieval
+│   └── README.md                # App-specific docs
+│
+├── utils/                        # Shared utilities
+│   └── splade_utils.py          # SPLADE embedding utilities
+│
+├── tests/                        # Evaluation & testing
+│   ├── ragas_eval.py            # RAGAS evaluation
+│   └── test_retrieval.py        # Retrieval tests
+│
+├── Documents/                    # Input PDFs (not tracked)
+│   └── input/                   # Place your PDFs here
+│
+├── datasets/                     # Evaluation datasets
+│   └── queries_with_references.csv
+│
+├── run_pipeline.py              # Main pipeline orchestrator
+├── requirements.txt             # Python dependencies
+├── .env.example                 # Environment variable template
+└── README.md                    # This file
+```
+
+## 🔄 Pipeline Stages
+
+The LawAI pipeline processes documents in 5 stages:
+
+### Stage 1: Parsing
+Extracts text from PDF documents using PyMuPDF.
+```bash
+python run_pipeline.py --from-stage 1
+```
+
+### Stage 2: Metadata Extraction
+Adds document structure metadata (source, sections, etc.).
+
+### Stage 3: Chunking & Deduplication
+- Chunks documents intelligently (900 chars with 80 overlap)
+- Removes duplicates using semantic similarity
+- Preserves different versions and metadata
+
+### Stage 4: Indexing
+- Generates dense embeddings (BGE-large-en-v1.5)
+- Generates sparse embeddings (SPLADE)
+- Uploads to Supabase vector database
+
+### Stage 5: Build SPLADE Index (Optional)
+Creates local SPLADE cache for faster retrieval.
+```bash
+python run_pipeline.py --build-splade-index
+```
+
+## 🎯 Running the App
+
+### Basic Usage
+```bash
+streamlit run retrieval-chat/app.py
+```
+
+### Custom Port
+```bash
+streamlit run retrieval-chat/app.py --server.port 8502
+```
+
+### Headless Mode
+```bash
+streamlit run retrieval-chat/app.py --server.headless true
+```
+
+## 🔑 API Keys Setup
+
+1. **Copy the example file**
+```bash
+cp .env.example .env
+```
+
+2. **Get your API keys:**
+
+- **Supabase**: Create a free project at [supabase.com](https://supabase.com)
+  - Get your Project URL and anon key from Settings → API
+  
+- **Google Gemini**: Get free API key at [Google AI Studio](https://aistudio.google.com/app/apikey)
+
+- **OpenAI** (optional): Only needed for RAGAS evaluation
+
+3. **Add to `.env`:**
+```bash
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_KEY=your-anon-key
+LAWAI_GEMINI_KEY=your-gemini-key
+```
+
+## 🗄️ Supabase Setup
+
+### 1. Create the `documents` table
+
+Run this SQL in your Supabase SQL Editor:
+
+```sql
+-- Enable the pgvector extension
+create extension if not exists vector;
+
+-- Create the documents table
+create table if not exists documents (
+  id bigserial primary key,
+  content text not null,
+  embedding vector(1024),
+  splade jsonb,
+  metadata jsonb,
+  created_at timestamptz default now()
+);
+
+-- Create indexes for fast search
+create index if not exists documents_embedding_idx 
+  on documents using ivfflat (embedding vector_cosine_ops)
+  with (lists = 100);
+
+create index if not exists documents_metadata_idx 
+  on documents using gin (metadata);
+```
+
+### 2. Create the SPLADE search function
+
+```sql
+create or replace function splade_match(
+  query_sparse jsonb,
+  match_count int default 10
+)
+returns table (
+  id bigint,
+  content text,
+  metadata jsonb,
+  score float
+)
+language plpgsql
+as $$
+begin
+  return query
+  select 
+    d.id,
+    d.content,
+    d.metadata,
+    (
+      select sum((query_sparse->>key)::float * (value->>'weight')::float)
+      from jsonb_each(d.splade)
+      where query_sparse ? key
+    ) as score
+  from documents d
+  where d.splade is not null
+  order by score desc nulls last
+  limit match_count;
+end;
+$$;
+```
+
+## 📊 Evaluation
+
+Evaluate your RAG system using RAGAS metrics:
+
+```bash
+python tests/ragas_eval.py --limit 10
+```
+
+This generates:
+- `ragas_results.csv` - Detailed per-query results
+- `ragas_scores.json` - Average metric scores
+
+**Metrics evaluated:**
+- Faithfulness
+- Answer Relevancy
+- Context Precision
+- Context Recall
+
+## 🛠️ Development
+
+### Run Pipeline Stages Individually
+
+```bash
+# Stage 1: Parse PDFs
+python run_pipeline.py --from-stage 1
+
+# Stage 3: Skip deduplication
+python run_pipeline.py --skip-dedup
+
+# Stage 5 only: Build SPLADE index
+python run_pipeline.py --from-stage 5 --build-splade-index
+```
+
+### Testing Retrieval
+
+```bash
+python tests/test_retrieval.py
+```
+
+## 📝 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🙏 Acknowledgments
+
+- **Supabase** - Vector database and backend
+- **Google Gemini** - LLM for generating responses
+- **BGE** - Dense embedding model
+- **SPLADE** - Sparse embedding for improved retrieval
+- **Streamlit** - Beautiful web interface
+
+## 📧 Contact
+
+For questions or feedback, please open an issue on GitHub.
+
+---
+
+Made with ❤️ for the Indian legal community

@@ -12,12 +12,27 @@ __pycache__/
 *.pyo
 *.pyd
 
-# Output files
+# Output files  
 output/
+local_cache/
+
+# Evaluation results
 ragas_results.csv
+ragas_scores.json
+debug_error.log
 
 # VSCode settings
 .vscode/
 
-# Test files
-test.py
+# IDE
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test files (keep tests/ directory)
+test_*.py
+!tests/test_*.py
